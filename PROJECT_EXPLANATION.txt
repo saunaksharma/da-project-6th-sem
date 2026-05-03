@@ -1,0 +1,352 @@
+================================================================
+        INDIAN STOCK MARKET ANALYTICS DASHBOARD
+        Data Analytics College Project
+================================================================
+
+
+----------------------------------------------------------------
+WHAT THIS PROJECT IS
+----------------------------------------------------------------
+
+This is a stock market analytics dashboard built using Python
+and Streamlit. It lets you pick any Indian stock listed on the
+NSE (National Stock Exchange) and analyse its historical price
+data. The app runs in a web browser and has four tabs:
+Overview, Analysis, Prediction, and Report.
+
+The data is pulled live from Yahoo Finance using a Python
+library called yfinance. Indian NSE stocks use the ".NS"
+suffix on Yahoo Finance — for example Reliance Industries
+is "RELIANCE.NS" and TCS is "TCS.NS".
+
+
+----------------------------------------------------------------
+PROJECT FOLDER STRUCTURE
+----------------------------------------------------------------
+
+stock-dashboard/
+│
+├── app.py                  Main file — runs the app
+├── data.py                 Downloads and prepares the data
+├── requirements.txt        List of Python libraries needed
+│
+└── tabs/
+    ├── overview.py         Tab 1 — Price chart and key numbers
+    ├── analysis.py         Tab 2 — Statistics and charts
+    ├── predict.py          Tab 3 — Linear Regression model
+    └── report.py           Tab 4 — Final summary
+
+
+----------------------------------------------------------------
+WHAT EACH FILE DOES
+----------------------------------------------------------------
+
+app.py
+------
+This is the starting point of the app. When you run
+"streamlit run app.py", this file is executed first.
+
+It sets up the sidebar on the left side of the screen where
+the user picks the stock and time period. It then loads the
+data by calling load_data() from data.py, and splits the
+screen into 4 tabs — each tab calls the render() function
+from the corresponding file in the tabs/ folder.
+
+If the data comes back empty (wrong ticker), it shows an
+error message and stops.
+
+
+data.py
+-------
+This file handles all the data work. It has two main things:
+
+1. INDIAN_STOCKS — a dictionary of 10 popular NSE stocks
+   with their Yahoo Finance ticker codes. This populates
+   the dropdown in the sidebar.
+
+2. load_data() — a function that:
+   - Downloads historical price data from Yahoo Finance
+   - Fixes the column names (yfinance sometimes returns
+     multi-level column headers that need to be flattened)
+   - Adds three new calculated columns (explained below)
+   - Removes rows with missing values
+   - Returns a clean pandas DataFrame
+
+The @st.cache_data(ttl=300) decorator means the data is
+saved in memory for 5 minutes so the app does not re-download
+every time the user clicks something.
+
+
+tabs/overview.py
+----------------
+Shows the first tab — a quick visual summary of the stock.
+
+- 4 metric boxes at the top: Current Price (with % change),
+  Today's High, Today's Low, and Volume traded.
+- A candlestick chart showing Open/High/Low/Close for each
+  day, with the 7-day and 21-day moving averages overlaid.
+  Volume is shown as a bar chart below the candlestick.
+- A simple line chart of the closing price over time with
+  a light blue fill underneath it.
+
+
+tabs/analysis.py
+----------------
+Shows the second tab — deeper look at the numbers.
+
+- Two statistics tables side by side: one for the price
+  columns (Open, High, Low, Close, Volume) and one for
+  the engineered columns (Returns, MA_7, MA_21).
+- A bar chart of daily returns where positive days are
+  blue and negative days are red.
+- A histogram showing how the returns are distributed —
+  most days are near 0% with rare large moves.
+- A line chart comparing Close price vs MA_7 vs MA_21.
+- A correlation heatmap showing how strongly each pair of
+  columns is related to each other.
+
+
+tabs/predict.py
+---------------
+Shows the third tab — the machine learning part.
+
+Uses Linear Regression from the scikit-learn library.
+The model takes the day number (0, 1, 2, 3 ...) as the
+input (X) and the closing price as the output (y).
+It finds the best-fitting straight line through the data.
+
+The data is split 80/20:
+- First 80% = training set (the model learns from this)
+- Last 20% = test set (we check the model on this)
+
+Results shown:
+- RMSE (Root Mean Squared Error) — average prediction
+  error in rupees. Lower is better.
+- R² Score — how much of the price variation the model
+  explains. 1.0 = perfect, 0 = no better than the mean.
+- Slope — how many rupees the model thinks the price
+  moves per trading day.
+
+A chart shows all three lines: training data, actual test
+price, and the model's predicted line.
+
+
+tabs/report.py
+--------------
+Shows the fourth tab — a written summary of everything.
+
+- Stock details: company name, ticker, number of trading
+  days, date range.
+- Price summary: starting price, ending price, highest
+  and lowest price, and total % gain or loss over the period.
+- Returns summary: average daily return, standard deviation,
+  best single day, worst single day.
+- The same Linear Regression results (RMSE, R², slope).
+- Four expandable sections explaining what was done in each
+  step of the project.
+
+
+----------------------------------------------------------------
+THE COLUMNS IN THE DATA
+----------------------------------------------------------------
+
+When data.py downloads the stock data, it gets these columns
+from Yahoo Finance automatically:
+
+  Open     — price when the market opened that day
+  High     — highest price during the day
+  Low      — lowest price during the day
+  Close    — price when the market closed that day
+  Volume   — number of shares traded that day
+
+Then data.py adds three more columns:
+
+  Returns
+  --------
+  Calculated as: (today's close - yesterday's close)
+                 divided by yesterday's close
+  This gives the daily percentage change in price.
+  A value of 0.02 means the price went up 2% that day.
+  A value of -0.01 means it dropped 1%.
+
+  MA_7 (7-day Moving Average)
+  ----------------------------
+  The average of the last 7 closing prices.
+  It smooths out short-term noise and shows the
+  recent trend direction.
+
+  MA_21 (21-day Moving Average)
+  ------------------------------
+  The average of the last 21 closing prices.
+  Shows the medium-term trend. Since it uses more
+  days it moves more slowly than MA_7.
+
+Because MA_7 needs 7 days and MA_21 needs 21 days of data
+before they can be calculated, the first 20 rows will have
+missing values (NaN). These rows are dropped using dropna().
+
+
+----------------------------------------------------------------
+WHAT IS LINEAR REGRESSION
+----------------------------------------------------------------
+
+Linear Regression is the simplest type of machine learning
+model. It tries to fit a straight line through a set of
+data points such that the line is as close as possible to
+all of them.
+
+In this project:
+  X (input)  = day number (0, 1, 2, 3 ... up to total days)
+  y (output) = closing price on that day
+
+The model learns two numbers:
+  Slope     — how steep the line is (rupees per day)
+  Intercept — where the line starts (price on day 0)
+
+Prediction formula: Price = (Slope × Day) + Intercept
+
+Limitations:
+  - It can only draw a straight line, so if the stock
+    went up for a while then came down, the model will
+    just draw one average line through everything.
+  - It does not use any financial information — just
+    the position of the day in time.
+
+
+----------------------------------------------------------------
+HOW TO READ THE RESULTS
+----------------------------------------------------------------
+
+RMSE (Root Mean Squared Error)
+  The average distance in rupees between the predicted
+  price and the actual price on the test set.
+  Example: RMSE of ₹50 means predictions were off by
+  roughly ₹50 on average.
+  Lower RMSE = more accurate model.
+
+R² Score (R-squared)
+  Tells you how well the model fits the data.
+  R² = 1.0 means the model predicted perfectly.
+  R² = 0.0 means the model is no better than just
+  predicting the average price every time.
+  R² can be negative if the model is very poor.
+
+Correlation (in the heatmap)
+  +1 = the two columns always move in the same direction
+  -1 = they always move in opposite directions
+   0 = no relationship between them
+
+  MA_7 and MA_21 are strongly correlated with Close
+  because they are calculated from it.
+  Returns and Volume usually have low correlation with
+  the raw price level.
+
+
+----------------------------------------------------------------
+LIBRARIES USED
+----------------------------------------------------------------
+
+streamlit
+  Turns Python scripts into web apps. It handles all the
+  buttons, dropdowns, charts display, and layout.
+  No HTML or web development knowledge needed.
+
+yfinance
+  Downloads historical stock data from Yahoo Finance.
+  Works for stocks worldwide — Indian NSE stocks use
+  the ".NS" suffix.
+
+plotly
+  Creates interactive charts. All the candlestick charts,
+  line charts, bar charts, and heatmaps in this project
+  use Plotly. Charts can be zoomed and hovered over.
+
+pandas
+  The main data library. The downloaded data is stored
+  as a pandas DataFrame (like a spreadsheet in Python).
+  Used for all calculations and column operations.
+
+numpy
+  Used for mathematical operations like square root
+  (for RMSE calculation) and creating the array of
+  day numbers for the regression model.
+
+scikit-learn
+  Machine learning library. We use:
+  - LinearRegression — to build the prediction model
+  - mean_squared_error — to calculate MSE (then square
+    root it to get RMSE)
+  - r2_score — to calculate the R² score
+
+
+----------------------------------------------------------------
+HOW TO RUN THE PROJECT
+----------------------------------------------------------------
+
+Step 1 — Open a terminal and activate your virtual environment:
+  D:\DA project\venv\Scripts\activate
+
+Step 2 — Go to the project folder:
+  cd "D:\DA project\stock-dashboard"
+
+Step 3 — Install the required libraries (first time only):
+  pip install -r requirements.txt
+
+Step 4 — Run the app:
+  streamlit run app.py
+
+Step 5 — The app will open in your browser automatically.
+  If it doesn't, go to: http://localhost:8501
+
+To stop the app press Ctrl+C in the terminal.
+
+
+----------------------------------------------------------------
+AVAILABLE STOCKS IN THE DROPDOWN
+----------------------------------------------------------------
+
+Company Name              Ticker
+------------------------------ ----------
+Reliance Industries       RELIANCE.NS
+TCS                       TCS.NS
+Infosys                   INFY.NS
+HDFC Bank                 HDFCBANK.NS
+ICICI Bank                ICICIBANK.NS
+State Bank of India       SBIN.NS
+Wipro                     WIPRO.NS
+Bajaj Finance             BAJFINANCE.NS
+Hindustan Unilever        HINDUNILVR.NS
+Maruti Suzuki             MARUTI.NS
+
+You can also type any other NSE ticker manually in the
+"custom ticker" box. Make sure to add ".NS" at the end.
+
+
+----------------------------------------------------------------
+COMMON QUESTIONS
+----------------------------------------------------------------
+
+Q: Why does the app show an error for some tickers?
+A: The ticker might be wrong or Yahoo Finance might not
+   have data for it. Double check the exact NSE symbol
+   and make sure ".NS" is at the end.
+
+Q: Why are the first few rows of data missing?
+A: The 7-day and 21-day moving averages need a minimum
+   number of days before they can be calculated. The
+   app automatically removes those incomplete rows.
+
+Q: Why does the prediction line not follow the actual price?
+A: Linear Regression draws a straight line. If the stock
+   went up and then came back down (or vice versa), the
+   straight line will cut through the middle and won't
+   match either part closely. This is a known limitation
+   of the model.
+
+Q: Why does the data sometimes look slightly different
+   on different runs?
+A: Stock prices are updated throughout the day. The cache
+   expires every 5 minutes so the app re-downloads fresh
+   data periodically.
+
+================================================================
